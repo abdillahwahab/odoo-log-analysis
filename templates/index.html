@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Odoo Log Analyzer - Interactive Analysis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .upload-section {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-area:hover {
+            background: #f0f4ff;
+            border-color: #764ba2;
+        }
+
+        .upload-area.dragover {
+            background: #e8f0fe;
+            border-color: #4285f4;
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .options {
+            display: flex;
+            gap: 20px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .option-group {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .option-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 600;
+        }
+
+        .option-group input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 1em;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results {
+            display: none;
+        }
+
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+
+        .card-title {
+            font-size: 0.9em;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .card-value {
+            font-size: 2.5em;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .card-subtitle {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .section {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .section-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 25px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+        }
+
+        .section-header:hover {
+            background: linear-gradient(135deg, #5568d3 0%, #653a8b 100%);
+        }
+
+        .section-header h3 {
+            font-size: 1.3em;
+        }
+
+        .section-toggle {
+            font-size: 1.5em;
+            transition: transform 0.3s;
+        }
+
+        .section-toggle.open {
+            transform: rotate(180deg);
+        }
+
+        .section-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .section-content.open {
+            max-height: 5000px;
+            padding: 25px;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background: #f8f9fa;
+            color: #667eea;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .badge-success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .badge-warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .badge-danger {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .badge-info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 1em;
+        }
+
+        .search-box:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 20px 0;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 20px;
+            border-radius: 5px;
+            border-left: 5px solid #dc3545;
+            margin: 20px 0;
+        }
+
+        .collapsible-json {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 10px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .json-key {
+            color: #d73a49;
+            font-weight: 600;
+        }
+
+        .json-value {
+            color: #005cc5;
+        }
+
+        .json-string {
+            color: #032f62;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        @media (max-width: 768px) {
+            .summary-cards {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 1.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Odoo Log Analyzer</h1>
+            <p>Interactive log analysis for Odoo server logs with performance metrics</p>
+        </div>
+
+        <div class="upload-section">
+            <h2 style="margin-bottom: 20px; color: #333;">Upload Log File</h2>
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📁</div>
+                <p style="font-size: 1.2em; color: #666; margin-bottom: 10px;">
+                    Drag & drop your log file here or click to browse
+                </p>
+                <p style="color: #999;">Supported formats: .log, .txt (Max 100MB)</p>
+                <input type="file" id="fileInput" accept=".log,.txt" style="display: none;">
+            </div>
+
+            <div class="options">
+                <div class="option-group">
+                    <label for="maxLines">Max Lines (optional):</label>
+                    <input type="number" id="maxLines" placeholder="Leave empty for full analysis" min="100">
+                </div>
+                <div class="option-group">
+                    <label for="gapSeconds">Session Gap (seconds):</label>
+                    <input type="number" id="gapSeconds" value="1800" min="60">
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 25px;">
+                <button class="btn" id="analyzeBtn" disabled>Analyze Log File</button>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="color: white; font-size: 1.2em;">Analyzing log file... This may take a few moments.</p>
+        </div>
+
+        <div class="results" id="results">
+            <!-- Summary Cards -->
+            <div class="summary-cards" id="summaryCards"></div>
+
+            <!-- Performance Section -->
+            <div class="section">
+                <div class="section-header" onclick="toggleSection('performance')">
+                    <h3>Performance Metrics</h3>
+                    <span class="section-toggle" id="toggle-performance">▼</span>
+                </div>
+                <div class="section-content" id="content-performance"></div>
+            </div>
+
+            <!-- Top IPs Section -->
+            <div class="section">
+                <div class="section-header" onclick="toggleSection('topips')">
+                    <h3>Top Active IP Addresses</h3>
+                    <span class="section-toggle" id="toggle-topips">▼</span>
+                </div>
+                <div class="section-content" id="content-topips"></div>
+            </div>
+
+            <!-- Event Distribution Section -->
+            <div class="section">
+                <div class="section-header" onclick="toggleSection('events')">
+                    <h3>Event Type Distribution</h3>
+                    <span class="section-toggle" id="toggle-events">▼</span>
+                </div>
+                <div class="section-content" id="content-events"></div>
+            </div>
+
+            <!-- Full Data Section -->
+            <div class="section">
+                <div class="section-header" onclick="toggleSection('fulldata')">
+                    <h3>Full Analysis Data (JSON)</h3>
+                    <span class="section-toggle" id="toggle-fulldata">▼</span>
+                </div>
+                <div class="section-content" id="content-fulldata"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        let currentData = null;
+
+        // File upload handling
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                handleFileSelect();
+            }
+        });
+
+        fileInput.addEventListener('change', handleFileSelect);
+
+        function handleFileSelect() {
+            const file = fileInput.files[0];
+            if (file) {
+                document.querySelector('.upload-area p').textContent = `Selected: ${file.name}`;
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        // Analysis execution
+        analyzeBtn.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('logfile', file);
+            
+            const maxLines = document.getElementById('maxLines').value;
+            if (maxLines) formData.append('max_lines', maxLines);
+            
+            const gapSeconds = document.getElementById('gapSeconds').value;
+            formData.append('gap_seconds', gapSeconds);
+
+            // Show loading
+            document.querySelector('.upload-section').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('results').style.display = 'none';
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+
+                currentData = data;
+                displayResults(data);
+
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                document.querySelector('.upload-section').style.display = 'block';
+                alert('Error: ' + error.message);
+            }
+        });
+
+        function displayResults(data) {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('results').style.display = 'block';
+
+            const summary = data.summary.summary;
+            const performance = data.summary.performance;
+
+            // Display summary cards
+            displaySummaryCards(summary, performance);
+            
+            // Display performance section
+            displayPerformanceSection(data.summary);
+            
+            // Display top IPs
+            displayTopIPs(data.summary.top_ips);
+            
+            // Display event distribution
+            displayEventDistribution(data.summary.top_events);
+            
+            // Display full data
+            displayFullData(data.full_data);
+        }
+
+        function displaySummaryCards(summary, performance) {
+            const cards = document.getElementById('summaryCards');
+            cards.innerHTML = `
+                <div class="card">
+                    <div class="card-title">Total Events</div>
+                    <div class="card-value">${summary.total_events.toLocaleString()}</div>
+                    <div class="card-subtitle">${summary.total_lines.toLocaleString()} lines parsed</div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Unique IPs</div>
+                    <div class="card-value">${summary.unique_ips}</div>
+                    <div class="card-subtitle">${summary.unique_databases} databases</div>
+                </div>
+                <div class="card">
+                    <div class="card-title">HTTP Requests</div>
+                    <div class="card-value">${performance.total_requests.toLocaleString()}</div>
+                    <div class="card-subtitle">Avg: ${performance.avg_total_time}s</div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Slow Requests</div>
+                    <div class="card-value">${performance.slow_requests}</div>
+                    <div class="card-subtitle">${performance.slow_queries} slow queries</div>
+                </div>
+            `;
+        }
+
+        function displayPerformanceSection(summary) {
+            const content = document.getElementById('content-performance');
+            const perf = summary.performance;
+            
+            let html = `
+                <h4>Response Time Statistics</h4>
+                <div class="table-container">
+                    <table>
+                        <tr>
+                            <th>Metric</th>
+                            <th>Average</th>
+                            <th>P95</th>
+                            <th>Issues</th>
+                        </tr>
+                        <tr>
+                            <td>Total Time</td>
+                            <td>${perf.avg_total_time}s</td>
+                            <td>${perf.p95_total_time}s</td>
+                            <td><span class="badge badge-warning">${perf.slow_requests} slow</span></td>
+                        </tr>
+                        <tr>
+                            <td>Query Time</td>
+                            <td>${perf.avg_query_time}s</td>
+                            <td>-</td>
+                            <td><span class="badge badge-warning">${perf.slow_queries} slow</span></td>
+                        </tr>
+                    </table>
+                </div>
+
+                <h4 style="margin-top: 30px;">Slowest Endpoints</h4>
+                <div class="table-container">
+                    <table>
+                        <tr>
+                            <th>Path</th>
+                            <th>Average Time</th>
+                        </tr>
+            `;
+
+            summary.slowest_endpoints.forEach(endpoint => {
+                html += `
+                    <tr>
+                        <td><code>${endpoint.path}</code></td>
+                        <td>${endpoint.avg_time.toFixed(3)}s</td>
+                    </tr>
+                `;
+            });
+
+            html += `</table></div>`;
+            content.innerHTML = html;
+        }
+
+        function displayTopIPs(topIps) {
+            const content = document.getElementById('content-topips');
+            
+            let html = `
+                <input type="text" class="search-box" placeholder="Search IP addresses..." 
+                    onkeyup="filterTable(this, 'ipTable')">
+                <div class="table-container">
+                    <table id="ipTable">
+                        <tr>
+                            <th>IP Address</th>
+                            <th>Total Events</th>
+                            <th>Sessions</th>
+                            <th>Errors</th>
+                        </tr>
+            `;
+
+            topIps.forEach(ip => {
+                const errorBadge = ip.errors > 0 ? 
+                    `<span class="badge badge-danger">${ip.errors}</span>` : 
+                    `<span class="badge badge-success">0</span>`;
+                
+                html += `
+                    <tr>
+                        <td><strong>${ip.ip}</strong></td>
+                        <td>${ip.events.toLocaleString()}</td>
+                        <td>${ip.sessions}</td>
+                        <td>${errorBadge}</td>
+                    </tr>
+                `;
+            });
+
+            html += `</table></div>`;
+            content.innerHTML = html;
+        }
+
+        function displayEventDistribution(topEvents) {
+            const content = document.getElementById('content-events');
+            
+            let html = `
+                <input type="text" class="search-box" placeholder="Search event types..." 
+                    onkeyup="filterTable(this, 'eventTable')">
+                <div class="table-container">
+                    <table id="eventTable">
+                        <tr>
+                            <th>Event Type</th>
+                            <th>Count</th>
+                            <th>Percentage</th>
+                        </tr>
+            `;
+
+            const total = Object.values(topEvents).reduce((a, b) => a + b, 0);
+
+            Object.entries(topEvents).forEach(([event, count]) => {
+                const percentage = ((count / total) * 100).toFixed(2);
+                html += `
+                    <tr>
+                        <td><code>${event}</code></td>
+                        <td>${count.toLocaleString()}</td>
+                        <td>${percentage}%</td>
+                    </tr>
+                `;
+            });
+
+            html += `</table></div>`;
+            content.innerHTML = html;
+        }
+
+        function displayFullData(fullData) {
+            const content = document.getElementById('content-fulldata');
+            const json = JSON.stringify(fullData, null, 2);
+            content.innerHTML = `
+                <button class="btn" onclick="downloadJSON()">Download JSON</button>
+                <div class="collapsible-json">
+                    <pre>${syntaxHighlight(json)}</pre>
+                </div>
+            `;
+        }
+
+        function syntaxHighlight(json) {
+            json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                let cls = 'json-value';
+                if (/^"/.test(match)) {
+                    if (/:$/.test(match)) {
+                        cls = 'json-key';
+                    } else {
+                        cls = 'json-string';
+                    }
+                }
+                return '<span class="' + cls + '">' + match + '</span>';
+            });
+        }
+
+        function downloadJSON() {
+            const json = JSON.stringify(currentData.full_data, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'log_analysis.json';
+            a.click();
+        }
+
+        function toggleSection(sectionId) {
+            const content = document.getElementById(`content-${sectionId}`);
+            const toggle = document.getElementById(`toggle-${sectionId}`);
+            
+            content.classList.toggle('open');
+            toggle.classList.toggle('open');
+        }
+
+        function filterTable(input, tableId) {
+            const filter = input.value.toUpperCase();
+            const table = document.getElementById(tableId);
+            const rows = table.getElementsByTagName('tr');
+            
+            for (let i = 1; i < rows.length; i++) {
+                const cells = rows[i].getElementsByTagName('td');
+                let found = false;
+                
+                for (let j = 0; j < cells.length; j++) {
+                    if (cells[j].textContent.toUpperCase().indexOf(filter) > -1) {
+                        found = true;
+                        break;
+                    }
+                }
+                
+                rows[i].style.display = found ? '' : 'none';
+            }
+        }
+    </script>
+</body>
+</html>
